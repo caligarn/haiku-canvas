@@ -25,4 +25,34 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+/**
+ * Haikus submitted by users.
+ * Each haiku consists of three lines following the 5-7-5 syllable structure.
+ */
+export const haikus = mysqlTable("haikus", {
+  id: int("id").autoincrement().primaryKey(),
+  authorName: varchar("authorName", { length: 255 }).notNull(),
+  line1: varchar("line1", { length: 255 }).notNull(),
+  line2: varchar("line2", { length: 255 }).notNull(),
+  line3: varchar("line3", { length: 255 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type Haiku = typeof haikus.$inferSelect;
+export type InsertHaiku = typeof haikus.$inferInsert;
+
+/**
+ * AI-generated images created from cumulative haiku prompts.
+ * Each image is generated based on all previous haikus plus the current one.
+ */
+export const generatedImages = mysqlTable("generatedImages", {
+  id: int("id").autoincrement().primaryKey(),
+  imageUrl: text("imageUrl").notNull(),
+  fileKey: varchar("fileKey", { length: 512 }).notNull(),
+  cumulativePrompt: text("cumulativePrompt").notNull(),
+  haikuId: int("haikuId").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type GeneratedImage = typeof generatedImages.$inferSelect;
+export type InsertGeneratedImage = typeof generatedImages.$inferInsert;

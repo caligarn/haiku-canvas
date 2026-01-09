@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { InsertUser, users, haikus, InsertHaiku, generatedImages, InsertGeneratedImage } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -89,4 +89,93 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+/**
+ * Insert a new haiku into the database
+ */
+export async function createHaiku(haiku: InsertHaiku) {
+  const db = await getDb();
+  if (!db) {
+    throw new Error("Database not available");
+  }
+
+  const [result] = await db.insert(haikus).values(haiku);
+  return result;
+}
+
+/**
+ * Get all haikus ordered by creation time (oldest first)
+ */
+export async function getAllHaikus() {
+  const db = await getDb();
+  if (!db) {
+    throw new Error("Database not available");
+  }
+
+  return await db.select().from(haikus).orderBy(haikus.createdAt);
+}
+
+/**
+ * Insert a new generated image into the database
+ */
+export async function createGeneratedImage(image: InsertGeneratedImage) {
+  const db = await getDb();
+  if (!db) {
+    throw new Error("Database not available");
+  }
+
+  const result = await db.insert(generatedImages).values(image);
+  return result;
+}
+
+/**
+ * Get all generated images with their associated haikus, ordered by creation time (newest first)
+ */
+export async function getAllGeneratedImages() {
+  const db = await getDb();
+  if (!db) {
+    throw new Error("Database not available");
+  }
+
+  return await db.select().from(generatedImages).orderBy(desc(generatedImages.createdAt));
+}
+
+/**
+ * Get a generated image with its associated haiku
+ */
+export async function getGeneratedImageWithHaiku(imageId: number) {
+  const db = await getDb();
+  if (!db) {
+    throw new Error("Database not available");
+  }
+
+  const result = await db
+    .select({
+      image: generatedImages,
+      haiku: haikus,
+    })
+    .from(generatedImages)
+    .leftJoin(haikus, eq(generatedImages.haikuId, haikus.id))
+    .where(eq(generatedImages.id, imageId))
+    .limit(1);
+
+  return result.length > 0 ? result[0] : undefined;
+}
+
+/**
+ * Get all generated images with their associated haikus
+ */
+export async function getAllImagesWithHaikus() {
+  const db = await getDb();
+  if (!db) {
+    throw new Error("Database not available");
+  }
+
+  return await db
+    .select({
+      image: generatedImages,
+      haiku: haikus,
+    })
+    .from(generatedImages)
+    .leftJoin(haikus, eq(generatedImages.haikuId, haikus.id))
+    .orderBy(desc(generatedImages.createdAt));
+}
