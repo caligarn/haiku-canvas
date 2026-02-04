@@ -50,3 +50,11 @@
 - [x] Test style variations generate correctly
 - [x] Test canvas reset preserves archive
 - [x] Test time-lapse animation displays progression
+
+## Change Request: Art Style Lock per Canvas
+- [x] Add artStyle field to canvas_collections table
+- [x] Update backend to set canvas art style on first submission
+- [x] Update backend to enforce art style inheritance for subsequent submissions
+- [x] Update frontend to show style picker only when canvas is empty
+- [x] Update frontend to display locked art style for existing canvases
+- [x] Update tests to verify art style locking behavior

@@ -22,6 +22,13 @@
       "when": 1770227673522,
       "tag": "0002_curly_blackheart",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1770229048219,
+      "tag": "0003_cool_phalanx",
+      "breakpoints": true
     }
   ]
 }

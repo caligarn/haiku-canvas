@@ -4,6 +4,8 @@ import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
 import { z } from "zod";
 import { createHaiku, getAllHaikus, createGeneratedImage, getAllImagesWithHaikus, getActiveCanvas, createCanvasCollection, resetCanvas, getImagesByCanvas, getAllCanvasCollections, getHaikusByCanvas } from "./db";
+import { canvasCollections } from "../drizzle/schema";
+import { eq } from "drizzle-orm";
 import { getStylePromptSuffix, getAllStyles, type ArtStyleType } from "./artStyles";
 import { generateImageWithFluxSchnell, downloadImage } from "./falApi";
 import { storagePut } from "./storage";
@@ -54,9 +56,34 @@ export const appRouter = router({
           const newCanvasResult = await createCanvasCollection({
             name: "Main Canvas",
             description: "The original collaborative haiku canvas",
+            artStyle: input.artStyle, // Set art style on first submission
             isActive: 1,
           });
-          activeCanvas = { id: Number((newCanvasResult as any).insertId), name: "Main Canvas", description: "The original collaborative haiku canvas", isActive: 1, createdAt: new Date() };
+          activeCanvas = { 
+            id: Number((newCanvasResult as any).insertId), 
+            name: "Main Canvas", 
+            description: "The original collaborative haiku canvas", 
+            artStyle: input.artStyle,
+            isActive: 1, 
+            createdAt: new Date() 
+          };
+        }
+
+        // Determine the art style to use
+        let effectiveArtStyle: ArtStyleType;
+        if (activeCanvas.artStyle) {
+          // Canvas already has a style - use it (ignore user's selection)
+          effectiveArtStyle = activeCanvas.artStyle as ArtStyleType;
+        } else {
+          // First submission to this canvas - set the style
+          effectiveArtStyle = input.artStyle;
+          // Update canvas with the chosen art style
+          const db = await import("./db").then(m => m.getDb());
+          if (db) {
+            await db.update(canvasCollections)
+              .set({ artStyle: effectiveArtStyle })
+              .where(eq(canvasCollections.id, activeCanvas.id));
+          }
         }
 
         // Get all haikus for this canvas to build cumulative prompt
@@ -83,8 +110,8 @@ export const appRouter = router({
           visualDescription = haikuDescriptions.join(", ");
         }
         
-        // Get style-specific prompt suffix
-        const stylePrompt = getStylePromptSuffix(input.artStyle);
+        // Get style-specific prompt suffix using the effective art style
+        const stylePrompt = getStylePromptSuffix(effectiveArtStyle);
         
         // Combine visual description with style
         const cumulativePrompt = `${visualDescription}. ${stylePrompt}`;
@@ -102,10 +129,10 @@ export const appRouter = router({
         const fileKey = `haiku-images/${nanoid()}.jpg`;
         const { url: imageUrl } = await storagePut(fileKey, imageBuffer, "image/jpeg");
 
-        // Save generated image to database
+        // Save generated image to database with the effective art style
         await createGeneratedImage({
           imageUrl,
-          artStyle: input.artStyle,
+          artStyle: effectiveArtStyle,
           canvasId: activeCanvas.id,
           fileKey,
           cumulativePrompt,
@@ -121,15 +148,16 @@ export const appRouter = router({
 
     /**
      * Get all generated images with their haikus for the gallery
+     * Also returns canvas info including locked art style
      */
     gallery: publicProcedure.query(async () => {
       const activeCanvas = await getActiveCanvas();
       if (!activeCanvas) {
-        return [];
+        return { images: [], canvas: null };
       }
       
       const imagesWithHaikus = await getImagesByCanvas(activeCanvas.id);
-      return imagesWithHaikus.map((item) => ({
+      const images = imagesWithHaikus.map((item) => ({
         id: item.image.id,
         imageUrl: item.image.imageUrl,
         artStyle: item.image.artStyle,
@@ -143,6 +171,16 @@ export const appRouter = router({
             }
           : null,
       }));
+
+      return {
+        images,
+        canvas: {
+          id: activeCanvas.id,
+          name: activeCanvas.name,
+          artStyle: activeCanvas.artStyle, // null if no submissions yet
+          isEmpty: images.length === 0,
+        },
+      };
     }),
 
     /**

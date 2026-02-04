@@ -49,6 +49,7 @@ export const canvasCollections = mysqlTable("canvasCollections", {
   id: int("id").autoincrement().primaryKey(),
   name: varchar("name", { length: 255 }).notNull(),
   description: text("description"),
+  artStyle: varchar("artStyle", { length: 50 }), // Set by first submission, null until then
   isActive: int("isActive").default(1).notNull(), // 1 = active, 0 = archived
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });

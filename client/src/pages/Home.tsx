@@ -18,7 +18,9 @@ export default function Home() {
   const [showTimeLapse, setShowTimeLapse] = useState(false);
   const [showResetDialog, setShowResetDialog] = useState(false);
 
-  const { data: gallery, isLoading, refetch } = trpc.haiku.gallery.useQuery();
+  const { data: galleryData, isLoading, refetch } = trpc.haiku.gallery.useQuery();
+  const gallery = galleryData?.images || [];
+  const canvas = galleryData?.canvas || null;
   const { data: styles } = trpc.haiku.getStyles.useQuery();
   const { data: timeLapseData } = trpc.haiku.getTimeLapse.useQuery();
   const submitMutation = trpc.haiku.submit.useMutation();
@@ -120,7 +122,16 @@ export default function Home() {
     }
   };
 
+  // Set initial art style from canvas if it's locked
+  useEffect(() => {
+    if (canvas?.artStyle) {
+      setArtStyle(canvas.artStyle as any);
+    }
+  }, [canvas?.artStyle]);
+
   const latestImage = gallery && gallery.length > 0 ? gallery[0] : null;
+  const isCanvasEmpty = canvas?.isEmpty ?? true;
+  const lockedArtStyle = canvas?.artStyle;
 
   return (
     <div className="min-h-screen bg-background">
@@ -262,28 +273,48 @@ export default function Home() {
                     />
                   </div>
 
-                  {/* Art Style Picker */}
-                  <div className="space-y-2">
-                    <Label className="text-base">Art Style</Label>
-                    <div className="grid grid-cols-2 gap-3">
-                      {styles?.map((style) => (
-                        <button
-                          key={style.id}
-                          type="button"
-                          onClick={() => setArtStyle(style.id as any)}
-                          disabled={isSubmitting}
-                          className={`p-4 rounded-lg border-2 transition-all text-left ${
-                            artStyle === style.id
-                              ? "border-primary bg-primary/10"
-                              : "border-border hover:border-primary/50"
-                          }`}
-                        >
-                          <div className="font-semibold text-sm mb-1">{style.name}</div>
-                          <div className="text-xs text-muted-foreground">{style.description}</div>
-                        </button>
-                      ))}
+                  {/* Art Style Picker - Only show if canvas is empty */}
+                  {isCanvasEmpty ? (
+                    <div className="space-y-2">
+                      <Label className="text-base">Choose Art Style</Label>
+                      <p className="text-xs text-muted-foreground">
+                        This will set the style for all future submissions to this canvas
+                      </p>
+                      <div className="grid grid-cols-2 gap-3">
+                        {styles?.map((style) => (
+                          <button
+                            key={style.id}
+                            type="button"
+                            onClick={() => setArtStyle(style.id as any)}
+                            disabled={isSubmitting}
+                            className={`p-4 rounded-lg border-2 transition-all text-left ${
+                              artStyle === style.id
+                                ? "border-primary bg-primary/10"
+                                : "border-border hover:border-primary/50"
+                            }`}
+                          >
+                            <div className="font-semibold text-sm mb-1">{style.name}</div>
+                            <div className="text-xs text-muted-foreground">{style.description}</div>
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <Label className="text-base">Canvas Art Style</Label>
+                      <div className="p-4 rounded-lg border-2 border-border bg-muted/30">
+                        <div className="font-semibold text-sm mb-1">
+                          {styles?.find(s => s.id === lockedArtStyle)?.name || "Locked Style"}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {styles?.find(s => s.id === lockedArtStyle)?.description || "Style is locked for this canvas"}
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-2 italic">
+                          All submissions use this style for visual consistency
+                        </p>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="space-y-4">
                     <p className="text-sm text-muted-foreground">

@@ -1,0 +1,1 @@
+ALTER TABLE `canvasCollections` ADD `artStyle` varchar(50);
