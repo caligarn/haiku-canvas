@@ -122,12 +122,14 @@ export default function Home() {
     }
   };
 
-  // Set initial art style from canvas if it's locked
+  // Set initial art style from canvas if it's locked (only once when canvas loads)
+  const [hasSetInitialStyle, setHasSetInitialStyle] = useState(false);
   useEffect(() => {
-    if (canvas?.artStyle) {
+    if (canvas?.artStyle && !hasSetInitialStyle) {
       setArtStyle(canvas.artStyle as any);
+      setHasSetInitialStyle(true);
     }
-  }, [canvas?.artStyle]);
+  }, [canvas?.artStyle, hasSetInitialStyle]);
 
   const latestImage = gallery && gallery.length > 0 ? gallery[0] : null;
   const isCanvasEmpty = canvas?.isEmpty ?? true;

@@ -58,3 +58,9 @@
 - [x] Update frontend to show style picker only when canvas is empty
 - [x] Update frontend to display locked art style for existing canvases
 - [x] Update tests to verify art style locking behavior
+
+## Bug Fix: API Mutation Error
+- [x] Investigate "Load failed" API mutation error on page load
+- [x] Identify root cause of the error
+- [x] Implement fix for the error
+- [x] Test that the error is resolved
