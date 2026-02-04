@@ -29,3 +29,10 @@
 - [x] Verify cumulative prompt building works correctly
 - [x] Test gallery display and hover interactions
 - [x] Create checkpoint for deployment
+
+## Enhancement: Art Style & Cumulative Imagery
+- [x] Add watercolor/painting style base to all image generation prompts
+- [x] Enhance cumulative prompt building to integrate previous imagery descriptions
+- [x] Ensure each new image builds upon and incorporates visual elements from all previous images
+- [x] Test that images become progressively more complex over time
+- [x] Update tests to verify enhanced prompt building

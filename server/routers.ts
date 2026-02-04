@@ -49,10 +49,31 @@ export const appRouter = router({
         // Get all haikus to build cumulative prompt
         const allHaikus = await getAllHaikus();
         
-        // Build cumulative prompt from all haikus
-        const cumulativePrompt = allHaikus
-          .map((h) => `${h.line1} / ${h.line2} / ${h.line3}`)
-          .join(" | ");
+        // Build enhanced cumulative prompt that integrates all previous haikus
+        // Each haiku contributes to the evolving visual narrative
+        let visualDescription = "";
+        
+        if (allHaikus.length === 1) {
+          // First haiku - establish the base scene
+          const h = allHaikus[0]!;
+          visualDescription = `${h.line1}, ${h.line2}, ${h.line3}`;
+        } else {
+          // Multiple haikus - build upon previous imagery
+          const haikuDescriptions = allHaikus.map((h, index) => {
+            if (index === 0) {
+              return `In the scene: ${h.line1}, ${h.line2}, ${h.line3}`;
+            } else {
+              return `with ${h.line1}, ${h.line2}, ${h.line3}`;
+            }
+          });
+          visualDescription = haikuDescriptions.join(", ");
+        }
+        
+        // Add artistic style direction for beautiful watercolor/painting aesthetic
+        const stylePrompt = "Beautiful watercolor painting with soft brushstrokes and flowing colors, mixed with impressionist painting techniques, delicate details, artistic composition, dreamy atmosphere";
+        
+        // Combine visual description with style
+        const cumulativePrompt = `${visualDescription}. ${stylePrompt}`;
 
         // Generate image using Flux Schnell
         const imageResult = await generateImageWithFluxSchnell(cumulativePrompt, {
