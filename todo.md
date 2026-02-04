@@ -36,3 +36,17 @@
 - [x] Ensure each new image builds upon and incorporates visual elements from all previous images
 - [x] Test that images become progressively more complex over time
 - [x] Update tests to verify enhanced prompt building
+
+## New Features: Style Variations, Canvas Reset, Time-lapse
+- [x] Add canvas collections table to database schema
+- [x] Add style field to generated_images table
+- [x] Create backend API for style selection (watercolor, oil painting, ink wash, digital art)
+- [x] Implement canvas reset functionality to start new themed collections
+- [x] Build time-lapse visualization showing artwork evolution
+- [x] Add style picker UI component to submission form
+- [x] Add reset canvas button with confirmation dialog
+- [x] Create animated time-lapse viewer component
+- [x] Update image generation to use selected style
+- [x] Test style variations generate correctly
+- [x] Test canvas reset preserves archive
+- [x] Test time-lapse animation displays progression

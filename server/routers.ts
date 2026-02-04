@@ -3,7 +3,8 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
 import { z } from "zod";
-import { createHaiku, getAllHaikus, createGeneratedImage, getAllImagesWithHaikus } from "./db";
+import { createHaiku, getAllHaikus, createGeneratedImage, getAllImagesWithHaikus, getActiveCanvas, createCanvasCollection, resetCanvas, getImagesByCanvas, getAllCanvasCollections, getHaikusByCanvas } from "./db";
+import { getStylePromptSuffix, getAllStyles, type ArtStyleType } from "./artStyles";
 import { generateImageWithFluxSchnell, downloadImage } from "./falApi";
 import { storagePut } from "./storage";
 import { nanoid } from "nanoid";
@@ -33,6 +34,7 @@ export const appRouter = router({
           line1: z.string().min(1).max(255),
           line2: z.string().min(1).max(255),
           line3: z.string().min(1).max(255),
+          artStyle: z.enum(["watercolor", "oil_painting", "ink_wash", "digital_art"]).default("watercolor"),
         })
       )
       .mutation(async ({ input }) => {
@@ -46,8 +48,20 @@ export const appRouter = router({
         
         const haikuId = typeof insertId === 'bigint' ? Number(insertId) : Number(insertId);
 
-        // Get all haikus to build cumulative prompt
-        const allHaikus = await getAllHaikus();
+        // Get or create active canvas
+        let activeCanvas = await getActiveCanvas();
+        if (!activeCanvas) {
+          const newCanvasResult = await createCanvasCollection({
+            name: "Main Canvas",
+            description: "The original collaborative haiku canvas",
+            isActive: 1,
+          });
+          activeCanvas = { id: Number((newCanvasResult as any).insertId), name: "Main Canvas", description: "The original collaborative haiku canvas", isActive: 1, createdAt: new Date() };
+        }
+
+        // Get all haikus for this canvas to build cumulative prompt
+        const canvasHaikus = await getHaikusByCanvas(activeCanvas.id);
+        const allHaikus = [...canvasHaikus, { id: haikuId, ...input, createdAt: new Date() }];
         
         // Build enhanced cumulative prompt that integrates all previous haikus
         // Each haiku contributes to the evolving visual narrative
@@ -69,8 +83,8 @@ export const appRouter = router({
           visualDescription = haikuDescriptions.join(", ");
         }
         
-        // Add artistic style direction for beautiful watercolor/painting aesthetic
-        const stylePrompt = "Beautiful watercolor painting with soft brushstrokes and flowing colors, mixed with impressionist painting techniques, delicate details, artistic composition, dreamy atmosphere";
+        // Get style-specific prompt suffix
+        const stylePrompt = getStylePromptSuffix(input.artStyle);
         
         // Combine visual description with style
         const cumulativePrompt = `${visualDescription}. ${stylePrompt}`;
@@ -91,6 +105,8 @@ export const appRouter = router({
         // Save generated image to database
         await createGeneratedImage({
           imageUrl,
+          artStyle: input.artStyle,
+          canvasId: activeCanvas.id,
           fileKey,
           cumulativePrompt,
           haikuId,
@@ -107,10 +123,76 @@ export const appRouter = router({
      * Get all generated images with their haikus for the gallery
      */
     gallery: publicProcedure.query(async () => {
-      const imagesWithHaikus = await getAllImagesWithHaikus();
+      const activeCanvas = await getActiveCanvas();
+      if (!activeCanvas) {
+        return [];
+      }
+      
+      const imagesWithHaikus = await getImagesByCanvas(activeCanvas.id);
       return imagesWithHaikus.map((item) => ({
         id: item.image.id,
         imageUrl: item.image.imageUrl,
+        artStyle: item.image.artStyle,
+        createdAt: item.image.createdAt,
+        haiku: item.haiku
+          ? {
+              authorName: item.haiku.authorName,
+              line1: item.haiku.line1,
+              line2: item.haiku.line2,
+              line3: item.haiku.line3,
+            }
+          : null,
+      }));
+    }),
+
+    /**
+     * Get available art styles
+     */
+    getStyles: publicProcedure.query(() => {
+      return getAllStyles();
+    }),
+
+    /**
+     * Reset canvas - archive current and start fresh
+     */
+    resetCanvas: publicProcedure
+      .input(
+        z.object({
+          name: z.string().min(1).max(255),
+          description: z.string().optional(),
+        })
+      )
+      .mutation(async ({ input }) => {
+        const result = await resetCanvas(input.name, input.description);
+        return {
+          success: true,
+          canvasId: Number((result as any).insertId),
+        };
+      }),
+
+    /**
+     * Get all canvas collections
+     */
+    getAllCanvases: publicProcedure.query(async () => {
+      return await getAllCanvasCollections();
+    }),
+
+    /**
+     * Get time-lapse data for current canvas
+     */
+    getTimeLapse: publicProcedure.query(async () => {
+      const activeCanvas = await getActiveCanvas();
+      if (!activeCanvas) {
+        return [];
+      }
+      
+      const imagesWithHaikus = await getImagesByCanvas(activeCanvas.id);
+      // Return in chronological order (oldest first) for time-lapse
+      return imagesWithHaikus.reverse().map((item, index) => ({
+        id: item.image.id,
+        imageUrl: item.image.imageUrl,
+        artStyle: item.image.artStyle,
+        sequence: index + 1,
         createdAt: item.image.createdAt,
         haiku: item.haiku
           ? {

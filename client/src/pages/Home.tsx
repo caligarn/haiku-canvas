@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,16 +6,23 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import TimeLapseViewer from "@/components/TimeLapseViewer";
 
 export default function Home() {
   const [authorName, setAuthorName] = useState("");
   const [line1, setLine1] = useState("");
   const [line2, setLine2] = useState("");
   const [line3, setLine3] = useState("");
+  const [artStyle, setArtStyle] = useState<"watercolor" | "oil_painting" | "ink_wash" | "digital_art">("watercolor");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showTimeLapse, setShowTimeLapse] = useState(false);
+  const [showResetDialog, setShowResetDialog] = useState(false);
 
   const { data: gallery, isLoading, refetch } = trpc.haiku.gallery.useQuery();
+  const { data: styles } = trpc.haiku.getStyles.useQuery();
+  const { data: timeLapseData } = trpc.haiku.getTimeLapse.useQuery();
   const submitMutation = trpc.haiku.submit.useMutation();
+  const resetCanvasMutation = trpc.haiku.resetCanvas.useMutation();
 
   const countSyllables = (text: string): number => {
     // Simple syllable counter (approximation)
@@ -74,6 +81,7 @@ export default function Home() {
         line1: line1.trim(),
         line2: line2.trim(),
         line3: line3.trim(),
+        artStyle,
       });
 
       toast.success("Your haiku has been submitted and artwork is being generated!");
@@ -94,6 +102,24 @@ export default function Home() {
     }
   };
 
+  const handleResetCanvas = async () => {
+    const canvasName = prompt("Enter a name for the new canvas:");
+    if (!canvasName) return;
+
+    try {
+      await resetCanvasMutation.mutateAsync({
+        name: canvasName,
+        description: `Started on ${new Date().toLocaleDateString()}`,
+      });
+
+      toast.success("Canvas reset! Starting fresh with a new collection.");
+      await refetch();
+      setShowResetDialog(false);
+    } catch (error) {
+      toast.error("Failed to reset canvas");
+    }
+  };
+
   const latestImage = gallery && gallery.length > 0 ? gallery[0] : null;
 
   return (
@@ -101,6 +127,26 @@ export default function Home() {
       {/* Header */}
       <header className="border-b border-border bg-card/50 backdrop-blur-sm">
         <div className="container py-8">
+          <div className="flex justify-between items-center mb-4">
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowTimeLapse(!showTimeLapse)}
+                disabled={!timeLapseData || timeLapseData.length === 0}
+              >
+                {showTimeLapse ? "Hide" : "View"} Time-lapse
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleResetCanvas}
+                disabled={!gallery || gallery.length === 0}
+              >
+                Reset Canvas
+              </Button>
+            </div>
+          </div>
           <h1 className="text-4xl font-bold text-foreground text-center tracking-tight">
             俳句キャンバス
           </h1>
@@ -216,6 +262,29 @@ export default function Home() {
                     />
                   </div>
 
+                  {/* Art Style Picker */}
+                  <div className="space-y-2">
+                    <Label className="text-base">Art Style</Label>
+                    <div className="grid grid-cols-2 gap-3">
+                      {styles?.map((style) => (
+                        <button
+                          key={style.id}
+                          type="button"
+                          onClick={() => setArtStyle(style.id as any)}
+                          disabled={isSubmitting}
+                          className={`p-4 rounded-lg border-2 transition-all text-left ${
+                            artStyle === style.id
+                              ? "border-primary bg-primary/10"
+                              : "border-border hover:border-primary/50"
+                          }`}
+                        >
+                          <div className="font-semibold text-sm mb-1">{style.name}</div>
+                          <div className="text-xs text-muted-foreground">{style.description}</div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   <div className="space-y-4">
                     <p className="text-sm text-muted-foreground">
                       Follow the 5-7-5 syllable pattern
@@ -305,6 +374,18 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* Time-lapse Viewer */}
+      {showTimeLapse && timeLapseData && timeLapseData.length > 0 && (
+        <section className="py-12 border-t border-border bg-card/20">
+          <div className="container">
+            <h2 className="text-2xl font-semibold mb-6 text-foreground text-center">
+              Time-lapse: Artwork Evolution
+            </h2>
+            <TimeLapseViewer images={timeLapseData} />
+          </div>
+        </section>
+      )}
 
       {/* Footer */}
       <footer className="border-t border-border py-8 bg-card/30">

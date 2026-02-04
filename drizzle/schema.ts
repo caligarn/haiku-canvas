@@ -42,6 +42,21 @@ export type Haiku = typeof haikus.$inferSelect;
 export type InsertHaiku = typeof haikus.$inferInsert;
 
 /**
+ * Canvas collections for organizing themed haiku series.
+ * Allows users to start fresh collections while preserving archives.
+ */
+export const canvasCollections = mysqlTable("canvasCollections", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  description: text("description"),
+  isActive: int("isActive").default(1).notNull(), // 1 = active, 0 = archived
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type CanvasCollection = typeof canvasCollections.$inferSelect;
+export type InsertCanvasCollection = typeof canvasCollections.$inferInsert;
+
+/**
  * AI-generated images created from cumulative haiku prompts.
  * Each image is generated based on all previous haikus plus the current one.
  */
@@ -50,7 +65,9 @@ export const generatedImages = mysqlTable("generatedImages", {
   imageUrl: text("imageUrl").notNull(),
   fileKey: varchar("fileKey", { length: 512 }).notNull(),
   cumulativePrompt: text("cumulativePrompt").notNull(),
+  artStyle: varchar("artStyle", { length: 50 }).default("watercolor").notNull(),
   haikuId: int("haikuId").notNull(),
+  canvasId: int("canvasId").default(1).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 

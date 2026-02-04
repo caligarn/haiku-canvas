@@ -1,6 +1,6 @@
 import { eq, desc } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, haikus, InsertHaiku, generatedImages, InsertGeneratedImage } from "../drizzle/schema";
+import { InsertUser, users, haikus, InsertHaiku, generatedImages, InsertGeneratedImage, canvasCollections, InsertCanvasCollection } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -178,4 +178,124 @@ export async function getAllImagesWithHaikus() {
     .from(generatedImages)
     .leftJoin(haikus, eq(generatedImages.haikuId, haikus.id))
     .orderBy(desc(generatedImages.createdAt));
+}
+
+/**
+ * Create a new canvas collection
+ */
+export async function createCanvasCollection(collection: InsertCanvasCollection) {
+  const db = await getDb();
+  if (!db) {
+    throw new Error("Database not available");
+  }
+
+  const [result] = await db.insert(canvasCollections).values(collection);
+  return result;
+}
+
+/**
+ * Get the active canvas collection
+ */
+export async function getActiveCanvas() {
+  const db = await getDb();
+  if (!db) {
+    throw new Error("Database not available");
+  }
+
+  const result = await db
+    .select()
+    .from(canvasCollections)
+    .where(eq(canvasCollections.isActive, 1))
+    .limit(1);
+
+  return result.length > 0 ? result[0] : null;
+}
+
+/**
+ * Get all canvas collections (active and archived)
+ */
+export async function getAllCanvasCollections() {
+  const db = await getDb();
+  if (!db) {
+    throw new Error("Database not available");
+  }
+
+  return await db
+    .select()
+    .from(canvasCollections)
+    .orderBy(desc(canvasCollections.createdAt));
+}
+
+/**
+ * Archive the current active canvas and create a new one
+ */
+export async function resetCanvas(newCanvasName: string, newCanvasDescription?: string) {
+  const db = await getDb();
+  if (!db) {
+    throw new Error("Database not available");
+  }
+
+  // Archive all active canvases
+  await db
+    .update(canvasCollections)
+    .set({ isActive: 0 })
+    .where(eq(canvasCollections.isActive, 1));
+
+  // Create new active canvas
+  const [result] = await db.insert(canvasCollections).values({
+    name: newCanvasName,
+    description: newCanvasDescription,
+    isActive: 1,
+  });
+
+  return result;
+}
+
+/**
+ * Get all images for a specific canvas
+ */
+export async function getImagesByCanvas(canvasId: number) {
+  const db = await getDb();
+  if (!db) {
+    throw new Error("Database not available");
+  }
+
+  return await db
+    .select({
+      image: generatedImages,
+      haiku: haikus,
+    })
+    .from(generatedImages)
+    .leftJoin(haikus, eq(generatedImages.haikuId, haikus.id))
+    .where(eq(generatedImages.canvasId, canvasId))
+    .orderBy(desc(generatedImages.createdAt));
+}
+
+/**
+ * Get all haikus for a specific canvas (for cumulative prompt building)
+ */
+export async function getHaikusByCanvas(canvasId: number) {
+  const db = await getDb();
+  if (!db) {
+    throw new Error("Database not available");
+  }
+
+  const images = await db
+    .select({
+      haikuId: generatedImages.haikuId,
+    })
+    .from(generatedImages)
+    .where(eq(generatedImages.canvasId, canvasId))
+    .orderBy(generatedImages.createdAt);
+
+  if (images.length === 0) {
+    return [];
+  }
+
+  const haikuIds = images.map(img => img.haikuId);
+  
+  // Get haikus in the order they were added to the canvas
+  const allHaikus = await db.select().from(haikus);
+  return allHaikus.filter(h => haikuIds.includes(h.id))
+    .sort((a, b) => haikuIds.indexOf(a.id) - haikuIds.indexOf(b.id));
 }
